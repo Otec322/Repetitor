@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}Панель администратора{% endblock %}
+{% block content %}
+<div class="container section">
+  <div class="section-head">
+    <div>
+      <h2>Панель администратора</h2>
+      <p class="section-sub">Аналитика платформы, верификация дипломов и управление справочником предметов</p>
+    </div>
+  </div>
+
+  <div class="grid-4" style="margin-bottom:24px;">
+    <div class="card">
+      <div style="font-size:0.82rem; color:var(--muted);">Всего пользователей</div>
+      <div style="font-size:1.7rem; font-weight:800; color:var(--indigo);">{{ metrics.users_total }}</div>
+    </div>
+    <div class="card">
+      <div style="font-size:0.82rem; color:var(--muted);">Репетиторы (проверены)</div>
+      <div style="font-size:1.7rem; font-weight:800; color:var(--primary);">{{ metrics.tutors_total }} ({{ metrics.tutors_verified }})</div>
+    </div>
+    <div class="card">
+      <div style="font-size:0.82rem; color:var(--muted);">Занятия (проведены)</div>
+      <div style="font-size:1.7rem; font-weight:800; color:var(--success);">{{ metrics.lessons_total }} ({{ metrics.lessons_completed }})</div>
+    </div>
+    <div class="card">
+      <div style="font-size:0.82rem; color:var(--muted);">Открытых заявок</div>
+      <div style="font-size:1.7rem; font-weight:800; color:var(--amber);">{{ metrics.requests_open }}</div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:24px;">
+    <h3 style="margin:0 0 14px;">Верификация репетиторов</h3>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>ФИО</th><th>Email</th><th>Образование</th><th>Стаж</th><th>Ставка</th><th>Статус</th><th>Действие</th></tr></thead>
+        <tbody>
+          {% for t in tutors %}
+            <tr>
+              <td><a href="/tutors/{{ t.id }}"><strong>{{ t.full_name }}</strong></a></td>
+              <td>{{ t.email }}</td>
+              <td>{{ t.education }}</td>
+              <td>{{ t.experience_years }} лет</td>
+              <td>{{ t.hourly_rate }} ₽/ч</td>
+              <td>
+                {% if t.is_verified %}<span class="badge badge-verified">✓ Проверен</span>{% else %}<span class="badge badge-muted">Не проверен</span>{% endif %}
+              </td>
+              <td>
+                <form method="post" action="/admin/tutors/{{ t.id }}/verify" style="margin:0;">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <button type="submit" class="btn btn-outline btn-sm">
+                    {% if t.is_verified %}Снять статус{% else %}Подтвердить диплом{% endif %}
+                  </button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3 style="margin:0 0 14px;">Справочник предметов ({{ subjects | length }})</h3>
+    <form method="post" action="/admin/subjects/add" class="filter-bar" style="margin-bottom:16px;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="field">
+        <label>Название предмета</label>
+        <input type="text" name="name" required placeholder="Например: Немецкий язык">
+      </div>
+      <div class="field">
+        <label>Направление</label>
+        <select name="direction">
+          <option value="Школьная программа">Школьная программа</option>
+          <option value="ОГЭ и ЕГЭ">ОГЭ и ЕГЭ</option>
+          <option value="Иностранные языки">Иностранные языки</option>
+          <option value="IT и олимпиады">IT и олимпиады</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Краткое описание</label>
+        <input type="text" name="description" placeholder="Для школьников и взрослых">
+      </div>
+      <button type="submit" class="btn btn-primary">Добавить предмет</button>
+    </form>
+    <div class="badges">
+      {% for s in subjects %}
+        <span class="badge">{{ s.name }} · {{ s.direction }}</span>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

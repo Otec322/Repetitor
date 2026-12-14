@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+{% block title %}{{ tutor.full_name }}{% endblock %}
+{% block content %}
+<div class="container section">
+  <div class="split">
+    <div style="display:flex; flex-direction:column; gap:18px;">
+      <div class="card">
+        <div class="tutor-top" style="margin-bottom:14px;">
+          <div class="avatar" style="width:64px; height:64px; font-size:1.3rem;">{{ tutor.full_name | initials }}</div>
+          <div style="flex:1;">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap;">
+              <div>
+                <h1 style="margin:0; font-size:1.55rem;">{{ tutor.full_name }}</h1>
+                <p style="margin:4px 0 0; color:var(--muted);">{{ tutor.headline }}</p>
+              </div>
+              {% if current_user and current_user.role == 'student' %}
+                <form method="post" action="/tutors/{{ tutor.id }}/favorite">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <button type="submit" class="btn btn-outline btn-sm">
+                    {% if is_saved %}★ В избранном{% else %}☆ В избранное{% endif %}
+                  </button>
+                </form>
+              {% endif %}
+            </div>
+            <div class="badges" style="margin-top:10px;">
+              {% if tutor.is_verified %}<span class="badge badge-verified">✓ Диплом проверен</span>{% endif %}
+              <span class="badge badge-amber">★ {{ tutor.avg_rating }} ({{ tutor.reviews_count }} отз.)</span>
+              <span class="badge">Стаж: {{ tutor.experience_years }} лет</span>
+              <span class="badge badge-muted">{{ format_labels[tutor.teaching_format] }} · {{ tutor.city }}</span>
+            </div>
+          </div>
+        </div>
+        <p style="margin:14px 0 10px;"><strong>Образование:</strong> {{ tutor.education }}{% if tutor.degree_info %} ({{ tutor.degree_info }}){% endif %}</p>
+        <p style="margin:0; color:var(--muted); white-space:pre-line;">{{ tutor.bio }}</p>
+      </div>
+
+      <div class="card">
+        <h2 style="margin:0 0 12px; font-size:1.2rem;">Предметы и ставки</h2>
+        {% if tutor_subjects %}
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Предмет</th><th>Уровень</th><th>Стоимость</th></tr></thead>
+              <tbody>
+                {% for ts in tutor_subjects %}
+                  <tr>
+                    <td><strong>{{ ts.subject_name }}</strong></td>
+                    <td>{{ ts.level_label }}</td>
+                    <td><strong>{{ ts.rate_per_hour }} ₽/ч</strong></td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p style="color:var(--muted); margin:0;">Базовая ставка: {{ tutor.hourly_rate }} ₽/ч.</p>
+        {% endif %}
+      </div>
+
+      <div class="card">
+        <h2 style="margin:0 0 12px; font-size:1.2rem;">Свободные окна расписания</h2>
+        {% if slots %}
+          <div class="badges">
+            {% for sl in slots %}
+              <span class="badge">{{ day_names[sl.day_of_week] }} {{ sl.start_time }}–{{ sl.end_time }} ({{ format_labels[sl.format_type] }})</span>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p style="color:var(--muted); margin:0;">График согласовывается индивидуально после записи.</p>
+        {% endif %}
+      </div>
+
+      <div class="card">
+        <h2 style="margin:0 0 14px; font-size:1.2rem;">Отзывы учеников ({{ reviews | length }})</h2>
+        {% if reviews %}
+          <div style="display:flex; flex-direction:column; gap:14px;">
+            {% for rev in reviews %}
+              <div style="padding-bottom:14px; border-bottom:1px solid var(--border);">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+                  <strong>{{ rev.student_name }}</strong>
+                  <span class="badge badge-amber">★ {{ rev.rating }}/5 · Объяснение {{ rev.clarity_score }}/5</span>
+                </div>
+                <div style="font-size:0.82rem; color:var(--muted); margin-bottom:6px;">Предмет: {{ rev.subject_name }} · {{ rev.created_at[:10] }}</div>
+                <p style="margin:0; font-size:0.93rem;">{{ rev.comment }}</p>
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p style="color:var(--muted); margin:0;">Пока нет отзывов. Станьте первым учеником, кто оценит занятия!</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <aside class="card" style="position:sticky; top:90px;">
+      <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:14px;">
+        <div>
+          <div class="price-tag" style="font-size:1.4rem;">{{ tutor.hourly_rate }} ₽/ч</div>
+          <div class="price-sub">{% if tutor.trial_price == 0 %}Пробное занятие — бесплатно{% else %}Пробное: {{ tutor.trial_price }} ₽{% endif %}</div>
+        </div>
+      </div>
+
+      {% if current_user and current_user.role == 'student' %}
+        <form method="post" action="/tutors/{{ tutor.id }}/book">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <div class="field">
+            <label>Предмет</label>
+            <select name="subject_id" required>
+              {% for ts in tutor_subjects %}
+                <option value="{{ ts.subject_id }}">{{ ts.subject_name }} ({{ ts.level_label }} — {{ ts.rate_per_hour }} ₽/ч)</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label>Дата</label>
+              <input type="date" name="scheduled_date" required>
+            </div>
+            <div class="field">
+              <label>Время</label>
+              <input type="time" name="scheduled_time" value="18:00" required>
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label>Длительность</label>
+              <select name="duration_min">
+                <option value="45">45 мин</option>
+                <option value="60" selected>60 мин</option>
+                <option value="90">90 мин</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Формат</label>
+              <select name="format_type">
+                <option value="online">Онлайн</option>
+                {% if tutor.teaching_format in ('offline', 'both') %}
+                  <option value="offline">Очно</option>
+                {% endif %}
+              </select>
+            </div>
+          </div>
+          <label class="checkbox-inline" style="margin-bottom:10px;">
+            <input type="checkbox" name="is_trial" value="1" checked>
+            Записаться на пробное занятие
+          </label>
+          <div class="field">
+            <label>Комментарий репетитору</label>
+            <textarea name="comment" rows="3" placeholder="Опишите текущий уровень и цель занятий..."></textarea>
+          </div>
+          <button type="submit" class="btn btn-primary" style="width:100%;">Забронировать урок</button>
+        </form>
+      {% elif not current_user %}
+        <p style="color:var(--muted); font-size:0.9rem; margin:0 0 14px;">Войдите как ученик, чтобы забронировать занятие или добавить репетитора в избранное.</p>
+        <a class="btn btn-primary" style="width:100%;" href="/login?next=/tutors/{{ tutor.id }}">Войти для записи</a>
+      {% else %}
+        <p style="color:var(--muted); font-size:0.9rem; margin:0;">Бронирование занятий доступно из аккаунта ученика.</p>
+      {% endif %}
+    </aside>
+  </div>
+</div>
+{% endblock %}

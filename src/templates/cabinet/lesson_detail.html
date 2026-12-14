@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% block title %}Занятие #{{ lesson.id }}{% endblock %}
+{% block content %}
+<div class="container section">
+  <div class="split">
+    <div style="display:flex; flex-direction:column; gap:18px;">
+      <div class="card">
+        <div class="badges" style="margin-bottom:10px;">
+          <span class="badge">{{ lesson.subject_name }}</span>
+          <span class="badge badge-muted">{{ format_labels[lesson.format_type] }}</span>
+          {% if lesson.is_trial %}<span class="badge badge-amber">Пробный урок</span>{% endif %}
+          <span class="badge {% if lesson.status == 'completed' %}badge-verified{% elif lesson.status == 'cancelled' %}badge-danger{% endif %}">
+            {{ lesson_status_labels[lesson.status] }}
+          </span>
+        </div>
+        <h1 style="margin:0 0 12px; font-size:1.45rem;">Урок #{{ lesson.id }}: {{ lesson.subject_name }}</h1>
+        <div style="display:grid; grid-template-columns:repeat(2,1fr); gap:10px; font-size:0.93rem;">
+          <div><strong>Ученик:</strong> {{ lesson.student_name }}</div>
+          <div><strong>Репетитор:</strong> <a href="/tutors/{{ lesson.tutor_id }}">{{ lesson.tutor_name }}</a></div>
+          <div><strong>Дата и время:</strong> {{ lesson.scheduled_date }} в {{ lesson.scheduled_time }}</div>
+          <div><strong>Длительность:</strong> {{ lesson.duration_min }} мин</div>
+          <div><strong>Место / ссылка:</strong> {{ lesson.meeting_place }}</div>
+          <div><strong>Стоимость:</strong> {{ lesson.price }} ₽</div>
+        </div>
+
+        {% if lesson.tutor_summary or lesson.homework_note %}
+          <div style="margin-top:16px; padding:14px; background:#f8fafc; border-radius:10px; border:1px solid var(--border);">
+            {% if lesson.tutor_summary %}
+              <p style="margin:0 0 8px;"><strong>Итоги занятия:</strong> {{ lesson.tutor_summary }}</p>
+            {% endif %}
+            {% if lesson.homework_note %}
+              <p style="margin:0;"><strong>Домашнее задание:</strong> {{ lesson.homework_note }}</p>
+            {% endif %}
+          </div>
+        {% endif %}
+      </div>
+
+      <div class="card">
+        <h2 style="margin:0 0 12px; font-size:1.18rem;">Чат занятия</h2>
+        <div class="chat-box">
+          {% if messages %}
+            {% for m in messages %}
+              <div class="msg {% if m.sender_id == current_user.id %}msg-own{% endif %}">
+                <div class="msg-meta">{{ m.sender_name }} · {{ m.created_at[:16] }}</div>
+                <div>{{ m.body }}</div>
+              </div>
+            {% endfor %}
+          {% else %}
+            <p style="color:var(--muted); margin:0; text-align:center;">Сообщений пока нет. Обсудите материалы к уроку здесь.</p>
+          {% endif %}
+        </div>
+        <form method="post" action="/lessons/{{ lesson.id }}/message" style="display:flex; gap:10px;">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="text" name="body" placeholder="Написать сообщение..." required style="flex:1; padding:10px 12px; border:1px solid var(--border); border-radius:10px;">
+          <button type="submit" class="btn btn-primary">Отправить</button>
+        </form>
+      </div>
+    </div>
+
+    <aside style="display:flex; flex-direction:column; gap:18px;">
+      {% if current_user.id == lesson.tutor_id and lesson.status in ('scheduled', 'confirmed') %}
+        <div class="card">
+          <h3 style="margin:0 0 12px;">Управление занятием</h3>
+          {% if lesson.status == 'scheduled' %}
+            <form method="post" action="/lessons/{{ lesson.id }}/status" style="margin-bottom:14px;">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="new_status" value="confirmed">
+              <button type="submit" class="btn btn-primary" style="width:100%;">Подтвердить запись</button>
+            </form>
+          {% endif %}
+          <form method="post" action="/lessons/{{ lesson.id }}/status">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="new_status" value="completed">
+            <div class="field">
+              <label>Итоги урока</label>
+              <textarea name="tutor_summary" rows="3" placeholder="Какие темы разобрали..."></textarea>
+            </div>
+            <div class="field">
+              <label>Домашнее задание</label>
+              <textarea name="homework_note" rows="3" placeholder="Номера задач или материалы на повторение..."></textarea>
+            </div>
+            <button type="submit" class="btn btn-amber" style="width:100%;">Завершить урок</button>
+          </form>
+        </div>
+      {% endif %}
+
+      {% if lesson.status in ('scheduled', 'confirmed') and current_user.id in (lesson.student_id, lesson.tutor_id) %}
+        <div class="card">
+          <form method="post" action="/lessons/{{ lesson.id }}/status" style="margin:0;">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="new_status" value="cancelled">
+            <button type="submit" class="btn btn-danger" style="width:100%;">Отменить занятие</button>
+          </form>
+        </div>
+      {% endif %}
+
+      {% if current_user.id == lesson.student_id and lesson.status == 'completed' %}
+        <div class="card">
+          <h3 style="margin:0 0 12px;">Отзыв о репетиторе</h3>
+          {% if review %}
+            <div class="badge badge-amber" style="margin-bottom:8px;">Ваша оценка: ★ {{ review.rating }}/5</div>
+            <p style="margin:0; font-size:0.92rem;">{{ review.comment }}</p>
+          {% else %}
+            <form method="post" action="/lessons/{{ lesson.id }}/review">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <div class="grid-2">
+                <div class="field">
+                  <label>Общая оценка</label>
+                  <select name="rating">
+                    <option value="5">5 — Отлично</option>
+                    <option value="4">4 — Хорошо</option>
+                    <option value="3">3 — Удовлетворительно</option>
+                    <option value="2">2 — Слабо</option>
+                    <option value="1">1 — Плохо</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Понятность</label>
+                  <select name="clarity_score">
+                    <option value="5">5 / 5</option>
+                    <option value="4">4 / 5</option>
+                    <option value="3">3 / 5</option>
+                    <option value="2">2 / 5</option>
+                    <option value="1">1 / 5</option>
+                  </select>
+                </div>
+              </div>
+              <div class="field">
+                <label>Комментарий</label>
+                <textarea name="comment" rows="3" placeholder="Поделитесь впечатлением от занятия..."></textarea>
+              </div>
+              <button type="submit" class="btn btn-primary" style="width:100%;">Опубликовать отзыв</button>
+            </form>
+          {% endif %}
+        </div>
+      {% endif %}
+    </aside>
+  </div>
+</div>
+{% endblock %}

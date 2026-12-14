@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}{{ lr.title }}{% endblock %}
+{% block content %}
+<div class="container section">
+  <div class="split">
+    <div style="display:flex; flex-direction:column; gap:18px;">
+      <div class="card">
+        <div class="badges" style="margin-bottom:10px;">
+          <span class="badge">{{ lr.subject_name }}</span>
+          <span class="badge badge-amber">{{ lr.goal }}</span>
+          <span class="badge badge-muted">{{ format_labels[lr.preferred_format] }}</span>
+          <span class="badge {% if lr.status == 'open' %}badge-verified{% else %}badge-muted{% endif %}">{{ request_status_labels[lr.status] }}</span>
+        </div>
+        <h1 style="margin:0 0 10px; font-size:1.5rem;">{{ lr.title }}</h1>
+        <p style="margin:0 0 14px; white-space:pre-line;">{{ lr.details }}</p>
+        <div style="font-size:0.9rem; color:var(--muted); display:flex; gap:18px; flex-wrap:wrap;">
+          <span><strong>Ученик:</strong> {{ lr.student_name }} ({{ lr.student_city }})</span>
+          <span><strong>Бюджет:</strong> до {{ lr.budget_per_hour }} ₽/ч</span>
+          {% if lr.schedule_note %}<span><strong>График:</strong> {{ lr.schedule_note }}</span>{% endif %}
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 style="margin:0 0 14px; font-size:1.2rem;">Предложения репетиторов ({{ offers | length }})</h2>
+        {% if offers %}
+          <div style="display:flex; flex-direction:column; gap:14px;">
+            {% for o in offers %}
+              <div style="padding:14px; border:1px solid var(--border); border-radius:12px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+                  <div>
+                    <a href="/tutors/{{ o.tutor_id }}" style="font-weight:700;">{{ o.tutor_name }}</a>
+                    <span class="badge badge-amber" style="margin-left:6px;">★ {{ o.avg_rating }}</span>
+                    {% if o.is_verified %}<span class="badge badge-verified">✓ Проверен</span>{% endif %}
+                  </div>
+                  <div style="display:flex; align-items:center; gap:8px;">
+                    <strong style="color:var(--indigo);">{{ o.proposed_rate }} ₽/ч</strong>
+                    <span class="badge badge-muted">{{ offer_status_labels[o.status] }}</span>
+                  </div>
+                </div>
+                <p style="margin:0 0 10px; font-size:0.93rem; white-space:pre-line;">{{ o.study_plan }}</p>
+                {% if current_user and current_user.id == lr.student_id and lr.status == 'open' and o.status == 'pending' %}
+                  <form method="post" action="/requests/{{ lr.id }}/offers/{{ o.id }}/accept" style="display:flex; gap:10px; flex-wrap:wrap; align-items:end; padding-top:10px; border-top:1px solid var(--border);">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <div class="field" style="margin:0; flex:1; min-width:130px;">
+                      <label>Дата 1-го урока</label>
+                      <input type="date" name="scheduled_date" required>
+                    </div>
+                    <div class="field" style="margin:0; width:120px;">
+                      <label>Время</label>
+                      <input type="time" name="scheduled_time" value="18:00" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm">Выбрать репетитора</button>
+                  </form>
+                {% endif %}
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p style="color:var(--muted); margin:0;">Пока нет откликов от репетиторов.</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <aside class="card">
+      <h3 style="margin:0 0 10px;">Откликнуться на заявку</h3>
+      {% if current_user and current_user.role == 'tutor' and lr.status == 'open' %}
+        {% if already_offered %}
+          <p style="color:var(--success); font-weight:600; margin:0;">Вы уже отправили своё предложение ученику.</p>
+        {% else %}
+          <form method="post" action="/requests/{{ lr.id }}/offer">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <div class="field">
+              <label>Ваша ставка (₽/ч)</label>
+              <input type="number" name="proposed_rate" value="{{ lr.budget_per_hour }}" min="300" max="25000" required>
+            </div>
+            <div class="field">
+              <label>План подготовки и приветствие</label>
+              <textarea name="study_plan" rows="5" required minlength="15" placeholder="Опишите методику, диагностику на первом уроке и ожидаемый результат..."></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary" style="width:100%;">Отправить предложение</button>
+          </form>
+        {% endif %}
+      {% elif lr.status != 'open' %}
+        <p style="color:var(--muted); margin:0;">Приём предложений по данной заявке завершён.</p>
+      {% else %}
+        <p style="color:var(--muted); margin:0;">Отправлять предложения могут авторизованные репетиторы.</p>
+      {% endif %}
+    </aside>
+  </div>
+</div>
+{% endblock %}

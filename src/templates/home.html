@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block title %}Главная{% endblock %}
+{% block content %}
+<section class="hero">
+  <div class="container hero-grid">
+    <div>
+      <span class="hero-tag">Умный подбор преподавателей</span>
+      <h1>Найдите своего репетитора для ЕГЭ, школы и карьеры</h1>
+      <p>Проверенные преподаватели с прозрачными ставками, открытым расписанием свободных окон и контролем прогресса по каждому уроку.</p>
+      <form class="hero-search" method="get" action="/tutors">
+        <select name="subject_id">
+          <option value="">Любой предмет</option>
+          {% for s in subjects %}
+            <option value="{{ s.id }}">{{ s.name }}</option>
+          {% endfor %}
+        </select>
+        <select name="teaching_format">
+          <option value="">Любой формат</option>
+          <option value="online">Онлайн</option>
+          <option value="offline">Очно</option>
+        </select>
+        <button type="submit" class="btn btn-amber">Подобрать репетитора</button>
+      </form>
+    </div>
+    <div class="hero-stats">
+      <div class="stat-tile">
+        <div class="stat-val">{{ stats.tutors }}</div>
+        <div class="stat-lbl">Активных репетиторов</div>
+      </div>
+      <div class="stat-tile">
+        <div class="stat-val">{{ stats.subjects }}</div>
+        <div class="stat-lbl">Учебных дисциплин</div>
+      </div>
+      <div class="stat-tile">
+        <div class="stat-val">{{ stats.lessons }}</div>
+        <div class="stat-lbl">Проведённых занятий</div>
+      </div>
+      <div class="stat-tile">
+        <div class="stat-val">★ {{ stats.avg_rating }}</div>
+        <div class="stat-lbl">Средняя оценка уроков</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="container">
+  <section class="section">
+    <div class="section-head">
+      <div>
+        <h2>Популярные предметы</h2>
+        <p class="section-sub">Выберите дисциплину, чтобы увидеть доступных преподавателей и свободные слоты</p>
+      </div>
+      <a class="btn btn-outline btn-sm" href="/tutors">Весь каталог →</a>
+    </div>
+    <div class="grid-4">
+      {% for s in subjects %}
+        <a class="card subject-card" href="/tutors?subject_id={{ s.id }}">
+          <div>
+            <div class="subject-dir">{{ s.direction }}</div>
+            <div class="subject-name">{{ s.name }}</div>
+          </div>
+          <div class="subject-meta">Репетиторов: <strong>{{ s.tutors_count }}</strong></div>
+        </a>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <div>
+        <h2>Рекомендуемые репетиторы</h2>
+        <p class="section-sub">Преподаватели с подтверждённым образованием и высокими оценками учеников</p>
+      </div>
+      <a class="btn btn-outline btn-sm" href="/tutors?verified=1">Только проверенные →</a>
+    </div>
+    <div class="grid-3">
+      {% for t in top_tutors %}
+        <div class="card tutor-card">
+          <div class="tutor-top">
+            <div class="avatar">{{ t.full_name | initials }}</div>
+            <div>
+              <h3 class="tutor-name"><a href="/tutors/{{ t.id }}">{{ t.full_name }}</a></h3>
+              <p class="tutor-headline">{{ t.headline }}</p>
+            </div>
+          </div>
+          <div class="badges">
+            {% if t.is_verified %}<span class="badge badge-verified">✓ Диплом проверен</span>{% endif %}
+            <span class="badge badge-amber">★ {{ t.avg_rating }} ({{ t.reviews_count }})</span>
+            <span class="badge badge-muted">{{ format_labels[t.teaching_format] }}</span>
+          </div>
+          <div style="font-size:0.88rem; color:var(--muted);">
+            <div><strong>Образование:</strong> {{ t.education }}</div>
+            <div><strong>Стаж:</strong> {{ t.experience_years }} лет · {{ t.city }}</div>
+            {% if t.subject_names %}<div><strong>Предметы:</strong> {{ t.subject_names }}</div>{% endif %}
+          </div>
+          <div class="tutor-footer">
+            <div>
+              <div class="price-tag">{{ t.hourly_rate }} ₽/ч</div>
+              <div class="price-sub">{% if t.trial_price == 0 %}Пробный урок бесплатно{% else %}Пробный: {{ t.trial_price }} ₽{% endif %}</div>
+            </div>
+            <a class="btn btn-primary btn-sm" href="/tutors/{{ t.id }}">Профиль</a>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <div>
+        <h2>Свежие учебные заявки</h2>
+        <p class="section-sub">Ученики описывают цель и бюджет — репетиторы предлагают индивидуальный план</p>
+      </div>
+      <div style="display:flex; gap:10px;">
+        {% if current_user and current_user.role == 'student' %}
+          <a class="btn btn-amber btn-sm" href="/requests/new">+ Создать заявку</a>
+        {% endif %}
+        <a class="btn btn-outline btn-sm" href="/requests">Все заявки →</a>
+      </div>
+    </div>
+    <div class="grid-2">
+      {% for lr in recent_requests %}
+        <div class="card">
+          <div class="badges" style="margin-bottom:8px;">
+            <span class="badge">{{ lr.subject_name }}</span>
+            <span class="badge badge-amber">{{ lr.goal }}</span>
+            <span class="badge badge-muted">{{ format_labels[lr.preferred_format] }}</span>
+          </div>
+          <h3 style="margin:0 0 6px; font-size:1.05rem;">
+            <a href="/requests/{{ lr.id }}">{{ lr.title }}</a>
+          </h3>
+          <p style="margin:0 0 12px; color:var(--muted); font-size:0.9rem;">{{ lr.details[:140] }}{% if lr.details|length > 140 %}…{% endif %}</p>
+          <div style="display:flex; justify-content:space-between; font-size:0.86rem; color:var(--muted);">
+            <span>Бюджет: <strong>до {{ lr.budget_per_hour }} ₽/ч</strong></span>
+            <span>Предложений: <strong>{{ lr.offers_count }}</strong></span>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+{% endblock %}
