@@ -1,0 +1,271 @@
+{% extends "base.html" %}
+{% block title %}Управление ИС{% endblock %}
+{% block content %}
+<div class="container section">
+  <div class="section-head">
+    <div>
+      <h2>Управление системой «НаставникПро»</h2>
+      <p class="section-sub">Пользователи, верификация репетиторов, предметы, заявки, уроки и сохранённые запросы БД</p>
+    </div>
+  </div>
+
+  <div class="badges" style="margin-bottom:20px; gap:8px;">
+    <a class="btn btn-sm {% if active_tab == 'overview' %}btn-primary{% else %}btn-outline{% endif %}" href="/admin?tab=overview">Обзор и дипломы</a>
+    <a class="btn btn-sm {% if active_tab == 'users' %}btn-primary{% else %}btn-outline{% endif %}" href="/admin?tab=users">Пользователи ({{ metrics.users_total }})</a>
+    <a class="btn btn-sm {% if active_tab == 'subjects' %}btn-primary{% else %}btn-outline{% endif %}" href="/admin?tab=subjects">Предметы ({{ subjects|length }})</a>
+    <a class="btn btn-sm {% if active_tab == 'requests' %}btn-primary{% else %}btn-outline{% endif %}" href="/admin?tab=requests">Заявки ({{ requests_list|length }})</a>
+    <a class="btn btn-sm {% if active_tab == 'lessons' %}btn-primary{% else %}btn-outline{% endif %}" href="/admin?tab=lessons">Уроки и отзывы ({{ metrics.lessons_total }})</a>
+    <a class="btn btn-sm {% if active_tab == 'queries' %}btn-primary{% else %}btn-outline{% endif %}" href="/admin?tab=queries">Запросы БД ({{ metrics.queries_total }})</a>
+  </div>
+
+  <div class="grid-4" style="margin-bottom:24px;">
+    <div class="card">
+      <div style="font-size:0.82rem; color:var(--muted);">Всего пользователей</div>
+      <div style="font-size:1.7rem; font-weight:800; color:var(--indigo);">{{ metrics.users_total }}</div>
+    </div>
+    <div class="card">
+      <div style="font-size:0.82rem; color:var(--muted);">Репетиторы (проверены)</div>
+      <div style="font-size:1.7rem; font-weight:800; color:var(--primary);">{{ metrics.tutors_total }} ({{ metrics.tutors_verified }})</div>
+    </div>
+    <div class="card">
+      <div style="font-size:0.82rem; color:var(--muted);">Занятия (проведены)</div>
+      <div style="font-size:1.7rem; font-weight:800; color:var(--success);">{{ metrics.lessons_total }} ({{ metrics.lessons_completed }})</div>
+    </div>
+    <div class="card">
+      <div style="font-size:0.82rem; color:var(--muted);">Открытых заявок / Отзывов</div>
+      <div style="font-size:1.7rem; font-weight:800; color:var(--amber);">{{ metrics.requests_open }} / {{ metrics.reviews_total }}</div>
+    </div>
+  </div>
+
+  {% if active_tab == 'overview' %}
+  <div class="card">
+    <h3 style="margin:0 0 14px;">Верификация репетиторов</h3>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>ФИО</th><th>Email</th><th>Образование</th><th>Стаж</th><th>Ставка</th><th>Статус</th><th>Действие</th></tr></thead>
+        <tbody>
+          {% for t in tutors %}
+            <tr>
+              <td><a href="/tutors/{{ t.id }}"><strong>{{ t.full_name }}</strong></a></td>
+              <td>{{ t.email }}</td>
+              <td>{{ t.education }}</td>
+              <td>{{ t.experience_years }} лет</td>
+              <td>{{ t.hourly_rate }} ₽/ч</td>
+              <td>{% if t.is_verified %}<span class="badge badge-verified">✓ Проверен</span>{% else %}<span class="badge badge-muted">Не проверен</span>{% endif %}</td>
+              <td>
+                <form method="post" action="/admin/tutors/{{ t.id }}/verify" style="margin:0;">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <button type="submit" class="btn btn-outline btn-sm">{% if t.is_verified %}Снять статус{% else %}Подтвердить диплом{% endif %}</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {% elif active_tab == 'users' %}
+  <div class="card" style="margin-bottom:20px;">
+    <h3 style="margin:0 0 14px;">Создать пользователя</h3>
+    <form method="post" action="/admin/users/create" class="filter-bar">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="field"><label>ФИО</label><input name="full_name" required></div>
+      <div class="field"><label>Email</label><input type="email" name="email" required></div>
+      <div class="field"><label>Пароль</label><input type="password" name="password" minlength="8" required></div>
+      <div class="field"><label>Город</label><input name="city" value="Москва"></div>
+      <div class="field"><label>Роль</label><select name="role"><option value="student">Ученик</option><option value="tutor">Репетитор</option><option value="admin">Администратор</option></select></div>
+      <button type="submit" class="btn btn-primary">Создать</button>
+    </form>
+  </div>
+  <div class="card">
+    <h3 style="margin:0 0 14px;">Все пользователи ({{ users_list|length }})</h3>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>ID</th><th>ФИО</th><th>Email</th><th>Город</th><th>Роль</th><th>Статус</th><th></th></tr></thead>
+        <tbody>
+          {% for u in users_list %}
+          <tr>
+            <td>#{{ u.id }}</td>
+            <td><strong>{{ u.full_name }}</strong></td>
+            <td>{{ u.email }}</td>
+            <td>{{ u.city }}</td>
+            <td>{{ {'student':'Ученик','tutor':'Репетитор','admin':'Администратор'}.get(u.role, u.role) }}</td>
+            <td>{% if u.is_active %}<span class="badge badge-verified">Активен</span>{% else %}<span class="badge badge-muted">Заблокирован</span>{% endif %}</td>
+            <td>
+              {% if u.id != current_user.id %}
+              <form method="post" action="/admin/users/{{ u.id }}/toggle" style="margin:0;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button type="submit" class="btn btn-outline btn-sm">{% if u.is_active %}Блокировать{% else %}Разблокировать{% endif %}</button>
+              </form>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {% elif active_tab == 'subjects' %}
+  <div class="card">
+    <h3 style="margin:0 0 14px;">Справочник предметов ({{ subjects|length }})</h3>
+    <form method="post" action="/admin/subjects/add" class="filter-bar" style="margin-bottom:16px;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="field"><label>Название предмета</label><input type="text" name="name" required></div>
+      <div class="field"><label>Направление</label><select name="direction"><option value="Школьная программа">Школьная программа</option><option value="ОГЭ и ЕГЭ">ОГЭ и ЕГЭ</option><option value="Иностранные языки">Иностранные языки</option><option value="IT и олимпиады">IT и олимпиады</option></select></div>
+      <div class="field"><label>Описание</label><input type="text" name="description"></div>
+      <button type="submit" class="btn btn-primary">Добавить предмет</button>
+    </form>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>Предмет</th><th>Направление</th><th>Репетиторов</th><th>Заявок</th><th></th></tr></thead>
+        <tbody>
+          {% for s in subjects %}
+          <tr>
+            <td><strong>{{ s.name }}</strong><div style="font-size:0.82rem; color:var(--muted);">{{ s.description }}</div></td>
+            <td>{{ s.direction }}</td>
+            <td>{{ s.tutors_cnt }}</td>
+            <td>{{ s.reqs_cnt }}</td>
+            <td>
+              <form method="post" action="/admin/subjects/{{ s.id }}/delete" style="margin:0;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button type="submit" class="btn btn-outline btn-sm">Удалить</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {% elif active_tab == 'requests' %}
+  <div class="card">
+    <h3 style="margin:0 0 14px;">Учебные заявки ({{ requests_list|length }})</h3>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>№</th><th>Заявка</th><th>Ученик</th><th>Предмет</th><th>Бюджет</th><th>Откликов</th><th>Статус</th></tr></thead>
+        <tbody>
+          {% for r in requests_list %}
+          <tr>
+            <td>#{{ r.id }}</td>
+            <td><a href="/requests/{{ r.id }}"><strong>{{ r.title }}</strong></a></td>
+            <td>{{ r.student_name }}</td>
+            <td>{{ r.subject_name }}</td>
+            <td>{{ r.budget_per_hour }} ₽/ч</td>
+            <td>{{ r.offers_cnt }}</td>
+            <td>
+              <form method="post" action="/admin/requests/{{ r.id }}/status" style="display:flex; gap:6px; margin:0;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <select name="status">
+                  <option value="open" {% if r.status=='open' %}selected{% endif %}>Открыта</option>
+                  <option value="matched" {% if r.status=='matched' %}selected{% endif %}>Подобран</option>
+                  <option value="closed" {% if r.status=='closed' %}selected{% endif %}>Закрыта</option>
+                </select>
+                <button type="submit" class="btn btn-outline btn-sm">ОК</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {% elif active_tab == 'lessons' %}
+  <div class="card" style="margin-bottom:20px;">
+    <h3 style="margin:0 0 14px;">Занятия ({{ lessons_list|length }})</h3>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>№</th><th>Дата</th><th>Предмет</th><th>Ученик / Репетитор</th><th>Цена</th><th>Статус</th></tr></thead>
+        <tbody>
+          {% for l in lessons_list %}
+          <tr>
+            <td>#{{ l.id }}</td>
+            <td>{{ l.scheduled_date }} {{ l.scheduled_time }}</td>
+            <td>{{ l.subject_name }}</td>
+            <td>{{ l.student_name }} → {{ l.tutor_name }}</td>
+            <td>{{ l.price }} ₽</td>
+            <td>
+              <form method="post" action="/admin/lessons/{{ l.id }}/status" style="display:flex; gap:6px; margin:0;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <select name="status">
+                  <option value="scheduled" {% if l.status=='scheduled' %}selected{% endif %}>Запланирован</option>
+                  <option value="confirmed" {% if l.status=='confirmed' %}selected{% endif %}>Подтверждён</option>
+                  <option value="completed" {% if l.status=='completed' %}selected{% endif %}>Завершён</option>
+                  <option value="cancelled" {% if l.status=='cancelled' %}selected{% endif %}>Отменён</option>
+                </select>
+                <button type="submit" class="btn btn-outline btn-sm">ОК</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="card">
+    <h3 style="margin:0 0 14px;">Отзывы ({{ reviews_list|length }})</h3>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>ID</th><th>Ученик → Репетитор</th><th>Оценка</th><th>Комментарий</th><th></th></tr></thead>
+        <tbody>
+          {% for rv in reviews_list %}
+          <tr>
+            <td>#{{ rv.id }}</td>
+            <td>{{ rv.student_name }} → {{ rv.tutor_name }}</td>
+            <td>★ {{ rv.rating }}/5 ({{ rv.clarity_score }}/5)</td>
+            <td>{{ rv.comment }}</td>
+            <td>
+              <form method="post" action="/admin/reviews/{{ rv.id }}/delete" style="margin:0;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button type="submit" class="btn btn-outline btn-sm">Удалить</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {% else %}
+  <div class="card" style="margin-bottom:20px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+      <h3 style="margin:0;">Сохранённые запросы БД (VIEW — {{ query_catalog|length }})</h3>
+      <a class="btn btn-outline btn-sm" href="/admin/queries/export?query={{ selected_query|urlencode }}">Скачать CSV</a>
+    </div>
+    <div class="badges" style="margin-bottom:16px; gap:6px;">
+      {% for item in query_catalog %}
+        <a class="btn btn-sm {% if item.name == selected_query %}btn-primary{% else %}btn-outline{% endif %}" href="/admin?tab=queries&query={{ item.name|urlencode }}">{{ item.name }}</a>
+      {% endfor %}
+    </div>
+    {% if query_result %}
+      <h4 style="margin:0 0 4px;">{{ query_result.meta.name }}</h4>
+      <p style="margin:0 0 12px; color:var(--muted);">{{ query_result.meta.description }} (строк: {{ query_result.rows|length }})</p>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr>{% for col in query_result.columns %}<th>{{ col }}</th>{% endfor %}</tr></thead>
+          <tbody>{% for row in query_result.rows %}<tr>{% for val in row %}<td>{{ val }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+        </table>
+      </div>
+      <details style="margin-top:12px;"><summary style="cursor:pointer;">SQL-код запроса</summary><pre style="background:#f5f6fa; padding:12px; overflow:auto; font-size:0.82rem;">{{ query_result.meta.sql }}</pre></details>
+    {% endif %}
+  </div>
+  <div class="card">
+    <h3 style="margin:0 0 12px;">Сводка всех 12 таблиц SQLite</h3>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>Таблица</th><th>Назначение</th><th>Записей</th></tr></thead>
+        <tbody>
+          {% for t in table_counts %}
+          <tr><td><code>{{ t.name }}</code></td><td>{{ t.label }}</td><td><strong>{{ t.count }}</strong></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

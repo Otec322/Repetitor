@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Вход{% endblock %}
+{% block content %}
+<div class="container section" style="max-width:460px; padding-top:44px;">
+  <div class="card">
+    <h1 style="margin:0 0 6px; font-size:1.5rem;">Вход в НаставникПро</h1>
+    <p style="margin:0 0 20px; color:var(--muted); font-size:0.92rem;">Используйте email и пароль от вашей учётной записи.</p>
+    <form method="post" action="/login">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="next_url" value="{{ next_url }}">
+      <div class="field">
+        <label for="email">Электронная почта</label>
+        <input id="email" type="email" name="email" value="{{ email }}" required autocomplete="email">
+      </div>
+      <div class="field">
+        <label for="password">Пароль</label>
+        <input id="password" type="password" name="password" required autocomplete="current-password">
+      </div>
+      <button type="submit" class="btn btn-primary" style="width:100%;">Войти</button>
+    </form>
+    <p style="margin:18px 0 0; font-size:0.88rem; color:var(--muted); text-align:center;">
+      Нет аккаунта? <a href="/register">Зарегистрироваться</a>
+    </p>
+  </div>
+</div>
+{% endblock %}

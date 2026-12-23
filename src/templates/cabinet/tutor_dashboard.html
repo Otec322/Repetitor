@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% block title %}Кабинет репетитора{% endblock %}
+{% block content %}
+<div class="container section">
+  <div class="section-head">
+    <div>
+      <h2>Личный кабинет репетитора</h2>
+      <p class="section-sub">
+        {{ current_user.full_name }} · ★ {{ tutor_stats.avg_rating }} ({{ tutor_stats.reviews_count }} отз.)
+        {% if profile.is_verified %} · <span class="badge badge-verified">✓ Диплом проверен</span>{% else %} · <span class="badge badge-muted">Ожидает верификации</span>{% endif %}
+      </p>
+    </div>
+    <div style="display:flex; gap:10px;">
+      <a class="btn btn-outline btn-sm" href="/tutors/{{ current_user.id }}">Моя публичная карточка</a>
+      <a class="btn btn-primary btn-sm" href="/cabinet/profile">Редактировать анкету</a>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:22px;">
+    <h3 style="margin:0 0 14px;">Запланированные и проведённые занятия ({{ lessons | length }})</h3>
+    {% if lessons %}
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>Дата</th><th>Ученик</th><th>Предмет</th><th>Формат</th><th>Цена</th><th>Статус</th><th></th></tr></thead>
+          <tbody>
+            {% for l in lessons %}
+              <tr>
+                <td><strong>{{ l.scheduled_date }}</strong> {{ l.scheduled_time }} ({{ l.duration_min }} мин)</td>
+                <td>{{ l.student_name }}</td>
+                <td>{{ l.subject_name }}</td>
+                <td>{{ format_labels[l.format_type] }}</td>
+                <td>{{ l.price }} ₽</td>
+                <td><span class="badge {% if l.status == 'completed' %}badge-verified{% elif l.status == 'cancelled' %}badge-danger{% endif %}">{{ lesson_status_labels[l.status] }}</span></td>
+                <td><a class="btn btn-outline btn-sm" href="/lessons/{{ l.id }}">Управлять</a></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p style="color:var(--muted); margin:0;">Пока нет бронирований. Вы можете откликнуться на открытые <a href="/requests">заявки учеников</a>.</p>
+    {% endif %}
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <h3 style="margin:0 0 12px;">Мои предметы и ставки</h3>
+      {% if my_subjects %}
+        <div class="table-wrap" style="margin-bottom:14px;">
+          <table class="data-table">
+            <thead><tr><th>Предмет</th><th>Уровень</th><th>Ставка</th><th></th></tr></thead>
+            <tbody>
+              {% for ms in my_subjects %}
+                <tr>
+                  <td><strong>{{ ms.subject_name }}</strong></td>
+                  <td>{{ ms.level_label }}</td>
+                  <td>{{ ms.rate_per_hour }} ₽/ч</td>
+                  <td>
+                    <form method="post" action="/cabinet/subjects/{{ ms.id }}/delete" style="margin:0;">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                      <button type="submit" class="btn btn-danger btn-sm">Удалить</button>
+                    </form>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% endif %}
+      <form method="post" action="/cabinet/subjects/add">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="field">
+          <label>Добавить предмет</label>
+          <select name="subject_id" required>
+            {% for s in all_subjects %}
+              <option value="{{ s.id }}">{{ s.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label>Уровень</label>
+            <select name="level_label">
+              {% for lvl in levels_list %}
+                <option value="{{ lvl }}">{{ lvl }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label>Ставка (₽/ч)</label>
+            <input type="number" name="rate_per_hour" value="{{ profile.hourly_rate }}" min="300" max="25000" required>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">Добавить предмет</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h3 style="margin:0 0 12px;">Свободные окна расписания</h3>
+      {% if slots %}
+        <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:14px;">
+          {% for sl in slots %}
+            <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 12px; border:1px solid var(--border); border-radius:10px;">
+              <span><strong>{{ day_names[sl.day_of_week] }}</strong>: {{ sl.start_time }}–{{ sl.end_time }} ({{ format_labels[sl.format_type] }})</span>
+              <form method="post" action="/cabinet/slots/{{ sl.id }}/delete" style="margin:0;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button type="submit" class="btn btn-danger btn-sm">×</button>
+              </form>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+      <form method="post" action="/cabinet/slots/add">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="grid-2">
+          <div class="field">
+            <label>День недели</label>
+            <select name="day_of_week">
+              {% for k, v in day_names.items() %}
+                <option value="{{ k }}">{{ v }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label>Формат</label>
+            <select name="format_type">
+              <option value="online">Онлайн</option>
+              <option value="offline">Очно</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label>Начало</label>
+            <input type="time" name="start_time" value="17:00" required>
+          </div>
+          <div class="field">
+            <label>Окончание</label>
+            <input type="time" name="end_time" value="19:00" required>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">Добавить слот</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
